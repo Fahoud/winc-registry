@@ -28,6 +28,603 @@
         { "required": ["command"] },
         { "required": ["snippet"] }
       ]
+    },
+    "pickerProvider": {
+      "description": "A source of items for Quick Open. Winc opens it when the user types its trigger in Quick Open, from the command palette, or from a button, menu entry or keybinding with picker:<plugin>.<id>. A source opened with picker: keeps the whole input as its query. Its commands need a process permission like plugin commands.",
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "command",
+        "accept"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Source identifier, opened with picker:<plugin>.<id>: lowercase letters, digits, - and _.",
+          "$ref": "#/$defs/localIdentifier"
+        },
+        "title": {
+          "description": "Title shown in Quick Open, the command palette and the shortcut settings.",
+          "$ref": "#/$defs/localized"
+        },
+        "trigger": {
+          "description": "Prefix that selects this source while typing in Quick Open, such as \"= \" or \"npm \". It contains a symbol other than - and _ or ends with a space, doesn't start with >, @, #, : or ~ and doesn't contain a dot or slash. The longest matching prefix wins. When two plugins use the same prefix, the first keeps it and the other source stays available in the command palette.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^(?![>@#:~])(?:[^\\s./\\\\]+ |[^\\s./\\\\]*[^\\s./\\\\A-Za-z0-9_-][^\\s./\\\\]*)$"
+        },
+        "mode": {
+          "description": "load, the default, runs command once when the source opens, and Winc filters and ranks the items by label and detail. query runs command again after the user stops typing for 150 ms and lists the items in the order the command prints them.",
+          "enum": [
+            "load",
+            "query"
+          ]
+        },
+        "command": {
+          "description": "Command that prints the items.",
+          "$ref": "#/$defs/pickerList"
+        },
+        "accept": {
+          "description": "Command that runs after an item is chosen.",
+          "$ref": "#/$defs/pickerAccept"
+        }
+      }
+    },
+    "pickerList": {
+      "type": "object",
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "Program and arguments that print one item per line as value<Tab>label<Tab>detail. label and detail can be left out. It may use non-secret settings, ${project:root}, ${plugin:dir}, ${host:os} and ${host:arch}, and with \"mode\": \"query\" also ${picker:query}. It runs in the background for up to 10 seconds. Winc lists the first 5000 items and up to 256 KiB of output. With \"shell\": false it is a single program. An object gives a value per system.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/platformCommand"
+            }
+          ]
+        },
+        "args": {
+          "description": "Extra arguments passed without shell processing. An object gives a list per system.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/stringList"
+            },
+            {
+              "$ref": "#/$defs/platformArgs"
+            }
+          ]
+        },
+        "cwd": {
+          "description": "Working folder: a relative path, or a path that starts with ${project:root} or ${plugin:dir}. null uses the default. An object gives a value per system.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/platformCwd"
+            }
+          ]
+        },
+        "env": {
+          "description": "Environment variables for the program. Names that start with WINC_ are reserved for Winc. An object of objects keyed by system gives variables per system.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/envVariables"
+            },
+            {
+              "$ref": "#/$defs/platformEnv"
+            }
+          ]
+        },
+        "shell": {
+          "description": "false runs command as one program with args, without a shell. Defaults to true.",
+          "type": "boolean"
+        },
+        "platforms": {
+          "description": "Systems the command runs on.",
+          "$ref": "#/$defs/platforms"
+        }
+      }
+    },
+    "pickerAccept": {
+      "type": "object",
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "Program and arguments, run after an item is chosen. It may contain ${picker:value}, ${picker:label}, ${picker:detail} and ${picker:query} and the variables of other commands except the git ones. File, selection and document variables refer to the tab that was active when Quick Open was opened. With \"shell\": false it is a single program. An object gives a value per system.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/platformCommand"
+            }
+          ]
+        },
+        "args": {
+          "description": "Extra arguments passed without shell processing. An object gives a list per system.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/stringList"
+            },
+            {
+              "$ref": "#/$defs/platformArgs"
+            }
+          ]
+        },
+        "cwd": {
+          "description": "Working folder: a relative path, or a path that starts with ${file:dir}, ${project:root}, ${plugin:dir} or ${file:nearest:<name>}. null uses the default. An object gives a value per system.",
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/platformCwd"
+            }
+          ]
+        },
+        "env": {
+          "description": "Environment variables for the program. Values cannot use ${plugin:dir}. Variables that change how programs are found or loaded, such as PATH, LD_PRELOAD or NODE_OPTIONS, need the \"process\" permission. Names that start with WINC_ are reserved for Winc. An object of objects keyed by system gives variables per system.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/envVariables"
+            },
+            {
+              "$ref": "#/$defs/platformEnv"
+            }
+          ]
+        },
+        "shell": {
+          "description": "false runs command as one program with args, without a shell. Defaults to true.",
+          "type": "boolean"
+        },
+        "in": {
+          "description": "Where the command runs. Defaults to background.",
+          "enum": [
+            "terminal",
+            "background"
+          ]
+        },
+        "stdin": {
+          "$ref": "#/$defs/commandStdin"
+        },
+        "output": {
+          "description": "Where standard output goes after success. Background commands only. Use replaceSelectionAndKeep to keep the replacement text selected.",
+          "$ref": "#/$defs/commandOutput"
+        },
+        "save": {
+          "description": "Documents saved before the command starts.",
+          "enum": [
+            "none",
+            "file",
+            "all"
+          ]
+        },
+        "problemPattern": {
+          "description": "Pattern, pattern name, or up to 4 of them, that find problems in the output.",
+          "$ref": "#/$defs/problemPatternList"
+        },
+        "platforms": {
+          "description": "Systems the command runs on.",
+          "$ref": "#/$defs/platforms"
+        },
+        "confirm": {
+          "description": "Confirmation message shown before the command runs. Not with runOnSave.",
+          "anyOf": [
+            {
+              "description": "Reference to a key in the locale files.",
+              "type": "string",
+              "pattern": "^%[A-Za-z][A-Za-z0-9._-]*%$"
+            },
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 500
+            }
+          ]
+        },
+        "requires": {
+          "description": "Programs this command needs in addition to the plugin's requires. An entry with the same program as a plugin entry replaces it for this command.",
+          "$ref": "#/$defs/requirements"
+        }
+      }
+    },
+    "localIdentifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "localized": {
+      "description": "Text, or a %key% reference to the plugin's locale files.",
+      "anyOf": [
+        {
+          "description": "Reference to a key in the locale files.",
+          "type": "string",
+          "pattern": "^%[A-Za-z][A-Za-z0-9._-]*%$"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "platformCommand": {
+      "description": "Command per system. A system without its own key uses default.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "macos": {
+          "type": "string",
+          "minLength": 1
+        },
+        "linux": {
+          "type": "string",
+          "minLength": 1
+        },
+        "windows": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "platformArgs": {
+      "description": "Arguments per system. A system without its own key uses default.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "macos": {
+          "$ref": "#/$defs/stringList"
+        },
+        "linux": {
+          "$ref": "#/$defs/stringList"
+        },
+        "windows": {
+          "$ref": "#/$defs/stringList"
+        },
+        "default": {
+          "$ref": "#/$defs/stringList"
+        }
+      }
+    },
+    "platformCwd": {
+      "description": "Working folder per system. A system without its own key uses default.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "macos": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "linux": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "windows": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "envVariables": {
+      "type": "object",
+      "propertyNames": {
+        "not": {
+          "pattern": "^[Ww][Ii][Nn][Cc]_"
+        }
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "platformEnv": {
+      "description": "Environment variables per system. The value of a system replaces default entirely. A system without its own key uses default.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "macos": {
+          "$ref": "#/$defs/envVariables"
+        },
+        "linux": {
+          "$ref": "#/$defs/envVariables"
+        },
+        "windows": {
+          "$ref": "#/$defs/envVariables"
+        },
+        "default": {
+          "$ref": "#/$defs/envVariables"
+        }
+      }
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "macos",
+          "linux",
+          "windows"
+        ]
+      }
+    },
+    "commandStdin": {
+      "description": "Standard input for background commands. selection and document send plain text. selectionJson sends the primary selection. codeBlockJson sends the body of the closed Markdown fence at the primary caret, without fence lines or container prefixes. Both JSON modes require manual invocation and send {kind, file, language, range, text}. kind is selection or codeBlock. file is the host path or null. language is the document language or the fence language (null if omitted). range.start and range.end give one-based line and Unicode scalar column in the source. The end is exclusive.",
+      "enum": [
+        "none",
+        "selection",
+        "document",
+        "selectionJson",
+        "codeBlockJson"
+      ]
+    },
+    "commandOutput": {
+      "anyOf": [
+        {
+          "description": "Target of the output.",
+          "enum": [
+            "notify",
+            "replaceSelection",
+            "replaceSelectionAndKeep",
+            "insert",
+            "replaceDocument",
+            "newDocument",
+            "clipboard",
+            "open",
+            "openFolder",
+            "popup"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "to"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "to": {
+              "description": "Target of the output.",
+              "enum": [
+                "notify",
+                "replaceSelection",
+                "replaceSelectionAndKeep",
+                "insert",
+                "replaceDocument",
+                "newDocument",
+                "clipboard",
+                "open",
+                "openFolder",
+                "popup"
+              ]
+            },
+            "path": {
+              "description": "File to open, relative to the working folder. Only with open. Winc only launches non-executable document and media files matching its safe extension allowlist and rejects executables or scripts.",
+              "type": "string",
+              "minLength": 1
+            },
+            "language": {
+              "description": "Language of the new document. Only with newDocument.",
+              "$ref": "#/$defs/identifier"
+            },
+            "title": {
+              "description": "Set to false to leave the command title out of the success notification. Only with notify.",
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9._-]*[a-z0-9_-]$"
+    },
+    "problemPatternList": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/problemPatternItem"
+        },
+        {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/problemPatternItem"
+          }
+        }
+      ]
+    },
+    "problemPatternItem": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/problemPattern"
+        },
+        {
+          "description": "Name of a pattern in problemPatterns, or a built-in pattern: winc:gcc (gcc, clang and tools with file:line:column: severity: message), winc:rustc (rustc and cargo), winc:tsc (TypeScript), winc:go (go build, vet and test), winc:python (tracebacks, mypy, ruff and flake8).",
+          "type": "string",
+          "examples": [
+            "winc:gcc",
+            "winc:rustc",
+            "winc:tsc",
+            "winc:go",
+            "winc:python"
+          ]
+        }
+      ]
+    },
+    "problemPattern": {
+      "type": "object",
+      "required": [
+        "regexp",
+        "file",
+        "line",
+        "message"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "regexp": {
+          "description": "Regular expression applied to each output line.",
+          "type": "string",
+          "maxLength": 1024
+        },
+        "file": {
+          "description": "Capture group of the file.",
+          "$ref": "#/$defs/group"
+        },
+        "line": {
+          "description": "Capture group of the line.",
+          "$ref": "#/$defs/group"
+        },
+        "column": {
+          "description": "Capture group of the column.",
+          "$ref": "#/$defs/group"
+        },
+        "endLine": {
+          "description": "Capture group of the end line.",
+          "$ref": "#/$defs/group"
+        },
+        "endColumn": {
+          "description": "Capture group of the end column.",
+          "$ref": "#/$defs/group"
+        },
+        "severity": {
+          "description": "Capture group of the severity.",
+          "$ref": "#/$defs/group"
+        },
+        "message": {
+          "description": "Capture group of the message.",
+          "$ref": "#/$defs/group"
+        },
+        "code": {
+          "description": "Capture group of the code.",
+          "$ref": "#/$defs/group"
+        }
+      }
+    },
+    "group": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9
+    },
+    "requirements": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    },
+    "requirement": {
+      "description": "A program that must be found before the command or tool runs. When it is missing the command does not run and a notice shows the message and the link.",
+      "type": "object",
+      "required": [
+        "program"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "program": {
+          "description": "Program name of letters, digits, '.', '_', '-' and '+' without a path or arguments, such as cargo, looked up in the project's program folders and then in PATH on the host where the command runs. Or a whole ${setting:<key>} reference to a file setting, or to a choice setting whose options are programs or paths. Each program appears at most once per list.",
+          "type": "string",
+          "pattern": "^(?:(?!\\.\\.?$)[A-Za-z0-9._+-]+|\\$\\{setting:[A-Za-z][A-Za-z0-9._-]*\\})$"
+        },
+        "fallback": {
+          "description": "Program name of letters, digits, '.', '_', '-' and '+' looked up when the referenced setting is empty. Only with a ${setting:<key>} program. An object gives a name per system. Without a value for the host's system an empty setting looks up the setting's discover auto, and without that it needs nothing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/programName"
+            },
+            {
+              "$ref": "#/$defs/platformProgram"
+            }
+          ]
+        },
+        "message": {
+          "description": "Explanation shown on the plugin page, and in the notice when the program is missing.",
+          "anyOf": [
+            {
+              "description": "Reference to a key in the locale files.",
+              "type": "string",
+              "pattern": "^%[A-Za-z][A-Za-z0-9._-]*%$"
+            },
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 500
+            }
+          ]
+        },
+        "url": {
+          "description": "https:// address of an install or help page. The notice and the plugin page offer it as a link that opens in the browser.",
+          "type": "string",
+          "pattern": "^https://[^\\s/?#@]+(?:[/?#]\\S*)?$"
+        },
+        "install": {
+          "description": "Id of a command of this plugin that installs the program. When the program is missing the notice and the plugin page offer an Install button that runs this command like any other command, with the same permissions and approval. After it exits with code 0 Winc looks the program up again.",
+          "$ref": "#/$defs/localIdentifier"
+        }
+      }
+    },
+    "programName": {
+      "type": "string",
+      "pattern": "^(?!\\.\\.?$)[A-Za-z0-9._+-]+$"
+    },
+    "platformProgram": {
+      "description": "Program name per system. A system without its own key uses default.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "macos": {
+          "$ref": "#/$defs/programName"
+        },
+        "linux": {
+          "$ref": "#/$defs/programName"
+        },
+        "windows": {
+          "$ref": "#/$defs/programName"
+        },
+        "default": {
+          "$ref": "#/$defs/programName"
+        }
+      }
     }
   },
   "description": "Registry validation for plugin catalog metadata.",
@@ -806,6 +1403,14 @@
           "items": {
             "type": "string",
             "minLength": 1
+          }
+        },
+        "pickerProviders": {
+          "description": "Sources of items the plugin adds to Quick Open.",
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/pickerProvider"
           }
         }
       }
